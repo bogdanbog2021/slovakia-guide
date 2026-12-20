@@ -1,0 +1,223 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL PRIMITIVES ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        ('email' in request.auth.token &&
+         'email_verified' in request.auth.token &&
+         request.auth.token.email == 'bogdanbog2021@gmail.com' &&
+         request.auth.token.email_verified == true)
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidCategory(cat) {
+      return cat is string && cat in [
+        'CASTLES',
+        'MOUNTAINS',
+        'HIKING',
+        'VIEWPOINTS',
+        'MUSEUMS',
+        'NATURE',
+        'LAKES_THERMAL',
+        'ACTIVE',
+        'SKI',
+        'ACCOMMODATION',
+        'FOOD_WINE',
+        'MUST_SEE'
+      ];
+    }
+
+    // --- VALIDATION BLUEPRINTS ---
+
+    function isValidFavoritePlace(data) {
+      return data.placeId is string && data.placeId.size() >= 1 && data.placeId.size() <= 128 &&
+             isValidCategory(data.category) &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidTripStop(data) {
+      return data.placeId is string && data.placeId.size() >= 1 && data.placeId.size() <= 128 &&
+             data.dayIndex is int && data.dayIndex >= 1 && data.dayIndex <= 30 &&
+             data.orderIndex is int && data.orderIndex >= 0 && data.orderIndex <= 200 &&
+             data.estimatedCostEur is number && data.estimatedCostEur >= 0 && data.estimatedCostEur <= 10000 &&
+             (!('note' in data) || data.note == null || (data.note is string && data.note.size() <= 300)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCustomPlace(data) {
+      return data.nameRu is string && data.nameRu.size() >= 1 && data.nameRu.size() <= 140 &&
+             data.nameEn is string && data.nameEn.size() >= 1 && data.nameEn.size() <= 140 &&
+             data.nameSk is string && data.nameSk.size() >= 1 && data.nameSk.size() <= 140 &&
+             isValidCategory(data.category) &&
+             data.lat is number && data.lat >= 47.0 && data.lat <= 50.5 &&
+             data.lng is number && data.lng >= 16.0 && data.lng <= 23.0 &&
+             data.freeEntry is bool &&
+             (!('region' in data) || data.region == null || (data.region is string && data.region.size() <= 80)) &&
+             (!('descriptionRu' in data) || data.descriptionRu == null || (data.descriptionRu is string && data.descriptionRu.size() <= 1200)) &&
+             (!('descriptionEn' in data) || data.descriptionEn == null || (data.descriptionEn is string && data.descriptionEn.size() <= 1200)) &&
+             (!('descriptionSk' in data) || data.descriptionSk == null || (data.descriptionSk is string && data.descriptionSk.size() <= 1200)) &&
+             (!('adultPriceEur' in data) || data.adultPriceEur == null || (data.adultPriceEur is number && data.adultPriceEur >= 0 && data.adultPriceEur <= 2000)) &&
+             (!('priceUpdatedDate' in data) || data.priceUpdatedDate == null || (data.priceUpdatedDate is string && data.priceUpdatedDate.size() <= 32)) &&
+             (!('photoUrl' in data) || data.photoUrl == null || (data.photoUrl is string && data.photoUrl.size() <= 600)) &&
+             (!('website' in data) || data.website == null || (data.website is string && data.website.size() <= 300)) &&
+             (!('phone' in data) || data.phone == null || (data.phone is string && data.phone.size() <= 40)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCuratedPlace(data) {
+      return isValidCustomPlace(data) &&
+             data.published is bool &&
+             data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128;
+    }
+
+    function isValidPlaceAnalytics(data) {
+      return data.placeId is string && data.placeId.size() >= 1 && data.placeId.size() <= 128 &&
+             isValidCategory(data.category) &&
+             data.openCount is int && data.openCount >= 1 && data.openCount <= 1000000 &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // --- USER-SCOPED SUBCOLLECTIONS ---
+
+    match /users/{userId}/favorites/{placeId} {
+      allow get: if isOwner(userId) && isValidId(placeId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+                       isValidId(placeId) &&
+                       incoming().keys().hasAll(['placeId', 'category', 'createdAt']) &&
+                       incoming().keys().hasOnly(['placeId', 'category', 'createdAt']) &&
+                       incoming().placeId == placeId &&
+                       isValidFavoritePlace(incoming());
+      allow update: if false;
+      allow delete: if isOwner(userId) && isValidId(placeId);
+    }
+
+    match /users/{userId}/tripStops/{stopId} {
+      allow get: if isOwner(userId) && isValidId(stopId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+                       isValidId(stopId) &&
+                       incoming().keys().hasAll(['placeId', 'dayIndex', 'orderIndex', 'estimatedCostEur', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['placeId', 'dayIndex', 'orderIndex', 'estimatedCostEur', 'note', 'createdAt', 'updatedAt']) &&
+                       isValidTripStop(incoming());
+      allow update: if isOwner(userId) &&
+                       isValidId(stopId) &&
+                       isValidTripStop(incoming()) &&
+                       incoming().placeId == existing().placeId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['dayIndex', 'orderIndex', 'estimatedCostEur', 'note', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(stopId);
+    }
+
+    match /users/{userId}/customPlaces/{placeId} {
+      allow get: if isOwner(userId) && isValidId(placeId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+                       isValidId(placeId) &&
+                       incoming().keys().hasAll(['nameRu', 'nameEn', 'nameSk', 'category', 'lat', 'lng', 'freeEntry', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly([
+                         'nameRu', 'nameEn', 'nameSk', 'category', 'lat', 'lng', 'region',
+                         'descriptionRu', 'descriptionEn', 'descriptionSk',
+                         'adultPriceEur', 'freeEntry', 'priceUpdatedDate', 'photoUrl',
+                         'website', 'phone', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidCustomPlace(incoming());
+      allow update: if isOwner(userId) &&
+                       isValidId(placeId) &&
+                       isValidCustomPlace(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'nameRu', 'nameEn', 'nameSk', 'category', 'lat', 'lng', 'region',
+                         'descriptionRu', 'descriptionEn', 'descriptionSk',
+                         'adultPriceEur', 'freeEntry', 'priceUpdatedDate', 'photoUrl',
+                         'website', 'phone', 'updatedAt'
+                       ]);
+      allow delete: if isOwner(userId) && isValidId(placeId);
+    }
+
+    match /users/{userId}/placeAnalytics/{placeId} {
+      allow get: if isOwner(userId) && isValidId(placeId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+                       isValidId(placeId) &&
+                       incoming().keys().hasAll(['placeId', 'category', 'openCount', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['placeId', 'category', 'openCount', 'updatedAt']) &&
+                       incoming().placeId == placeId &&
+                       isValidPlaceAnalytics(incoming());
+      allow update: if isOwner(userId) &&
+                       isValidId(placeId) &&
+                       isValidPlaceAnalytics(incoming()) &&
+                       incoming().placeId == existing().placeId &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['category', 'openCount', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(placeId);
+    }
+
+    // --- ADMIN-CURATED GLOBAL PLACES ---
+    match /curatedPlaces/{placeId} {
+      allow get: if isSignedIn() && isValidId(placeId) && (existing().published == true || isAdmin());
+      allow list: if isSignedIn() && (resource.data.published == true || isAdmin());
+      allow create: if isAdmin() &&
+                       isValidId(placeId) &&
+                       incoming().createdBy == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'nameRu', 'nameEn', 'nameSk', 'category', 'lat', 'lng',
+                         'freeEntry', 'published', 'createdBy', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'nameRu', 'nameEn', 'nameSk', 'category', 'lat', 'lng', 'region',
+                         'descriptionRu', 'descriptionEn', 'descriptionSk',
+                         'adultPriceEur', 'freeEntry', 'priceUpdatedDate', 'photoUrl',
+                         'website', 'phone', 'published', 'createdBy', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidCuratedPlace(incoming());
+      allow update: if isAdmin() &&
+                       isValidId(placeId) &&
+                       isValidCuratedPlace(incoming()) &&
+                       incoming().createdBy == existing().createdBy &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'nameRu', 'nameEn', 'nameSk', 'category', 'lat', 'lng', 'region',
+                         'descriptionRu', 'descriptionEn', 'descriptionSk',
+                         'adultPriceEur', 'freeEntry', 'priceUpdatedDate', 'photoUrl',
+                         'website', 'phone', 'published', 'updatedAt'
+                       ]);
+      allow delete: if isAdmin() && isValidId(placeId);
+    }
+
+    // Admin registry is strictly read-only to self, managed out-of-band
+    match /admins/{adminId} {
+      allow get: if isOwner(adminId) && isValidId(adminId);
+      allow list, create, update, delete: if false;
+    }
+  }
+}

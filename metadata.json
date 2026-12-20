@@ -1,0 +1,6 @@
+{
+  "name": "Slovakia Guide",
+  "description": "Interactive tourist guide map of Slovakia with categorized landmarks, detailed pricing, trip planner, Google Maps routing, and cloud sync.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

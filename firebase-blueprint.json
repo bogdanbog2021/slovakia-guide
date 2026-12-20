@@ -1,0 +1,169 @@
+{
+  "entities": {
+    "FavoritePlace": {
+      "title": "FavoritePlace",
+      "description": "A Slovakia tourist destination bookmarked by a signed-in user.",
+      "type": "object",
+      "properties": {
+        "placeId": {
+          "type": "string",
+          "description": "Unique identifier of the bookmarked place."
+        },
+        "category": {
+          "type": "string",
+          "description": "Category enum key of the bookmarked place."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["placeId", "category", "createdAt"]
+    },
+    "TripStop": {
+      "title": "TripStop",
+      "description": "A planned itinerary stop in the user's Slovakia trip planner.",
+      "type": "object",
+      "properties": {
+        "placeId": {
+          "type": "string",
+          "description": "Unique identifier of the destination."
+        },
+        "dayIndex": {
+          "type": "integer",
+          "description": "1-based trip day index (1..30)."
+        },
+        "orderIndex": {
+          "type": "integer",
+          "description": "0-based ordering within the day."
+        },
+        "estimatedCostEur": {
+          "type": "number",
+          "description": "Estimated ticket/visit cost in EUR."
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional travel note for this stop."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["placeId", "dayIndex", "orderIndex", "estimatedCostEur", "createdAt", "updatedAt"]
+    },
+    "CustomPlace": {
+      "title": "CustomPlace",
+      "description": "A user-imported (KML/CSV) or custom-edited Slovakia point of interest.",
+      "type": "object",
+      "properties": {
+        "nameRu": { "type": "string" },
+        "nameEn": { "type": "string" },
+        "nameSk": { "type": "string" },
+        "category": { "type": "string" },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "region": { "type": "string" },
+        "descriptionRu": { "type": "string" },
+        "descriptionEn": { "type": "string" },
+        "descriptionSk": { "type": "string" },
+        "adultPriceEur": { "type": "number" },
+        "freeEntry": { "type": "boolean" },
+        "priceUpdatedDate": { "type": "string" },
+        "photoUrl": { "type": "string" },
+        "website": { "type": "string" },
+        "phone": { "type": "string" },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["nameRu", "nameEn", "nameSk", "category", "lat", "lng", "freeEntry", "createdAt", "updatedAt"]
+    },
+    "CuratedPlace": {
+      "title": "CuratedPlace",
+      "description": "Admin-published Slovakia landmark override or newly curated attraction.",
+      "type": "object",
+      "properties": {
+        "nameRu": { "type": "string" },
+        "nameEn": { "type": "string" },
+        "nameSk": { "type": "string" },
+        "category": { "type": "string" },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "region": { "type": "string" },
+        "descriptionRu": { "type": "string" },
+        "descriptionEn": { "type": "string" },
+        "descriptionSk": { "type": "string" },
+        "adultPriceEur": { "type": "number" },
+        "freeEntry": { "type": "boolean" },
+        "priceUpdatedDate": { "type": "string" },
+        "photoUrl": { "type": "string" },
+        "published": { "type": "boolean" },
+        "createdBy": { "type": "string" },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["nameRu", "nameEn", "nameSk", "category", "lat", "lng", "freeEntry", "published", "createdBy", "createdAt", "updatedAt"]
+    },
+    "PlaceAnalytics": {
+      "title": "PlaceAnalytics",
+      "description": "Per-user view counter tracking most-opened categories and Slovakia landmarks.",
+      "type": "object",
+      "properties": {
+        "placeId": { "type": "string" },
+        "category": { "type": "string" },
+        "openCount": { "type": "integer" },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["placeId", "category", "openCount", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/favorites/{placeId}": {
+      "schema": { "$ref": "#/entities/FavoritePlace" },
+      "description": "User's bookmarked favorite places in Slovakia."
+    },
+    "/users/{userId}/tripStops/{stopId}": {
+      "schema": { "$ref": "#/entities/TripStop" },
+      "description": "User's multi-day trip planner stops."
+    },
+    "/users/{userId}/customPlaces/{placeId}": {
+      "schema": { "$ref": "#/entities/CustomPlace" },
+      "description": "User's personal KML/CSV imported pins and custom places."
+    },
+    "/users/{userId}/placeAnalytics/{placeId}": {
+      "schema": { "$ref": "#/entities/PlaceAnalytics" },
+      "description": "User's local view analytics for places and categories."
+    },
+    "/curatedPlaces/{placeId}": {
+      "schema": { "$ref": "#/entities/CuratedPlace" },
+      "description": "Admin-curated global Slovakia destinations."
+    }
+  }
+}
